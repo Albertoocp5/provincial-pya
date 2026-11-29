@@ -259,7 +259,7 @@ function renderModo() {
     const h2 = el('h1', '¿Cuál es tu equipo?'); h2.id = 'entradaTitulo';
     const sel = el('select', null, 'entrada-select'); sel.setAttribute('aria-label', 'Tu equipo');
     sel.append(new Option('Elige tu equipo…', ''));
-    for (const g of Object.keys(season.groups).sort()) {
+    for (const g of Object.keys(season.groups)) {
       const og = document.createElement('optgroup'); og.label = nombreGrupo(g);
       for (const t of [...season.groups[g]].sort((a, b) => equipo(a).localeCompare(equipo(b), 'es'))) og.append(new Option(equipo(t), t));
       sel.append(og);

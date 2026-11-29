@@ -29,9 +29,32 @@ def es_la_liga(c):
             and espacios(c.get("NombreDelegacion")) == LIGA["delegacion"])
 
 
-def clave_grupo(nombre):
-    """«GRUPO A» → «A»; «ÚNICO» → «UNICO». Es la clave de grupo en toda la web."""
-    return clave(nombre.upper().replace("GRUPO", "")) or "UNICO"
+def es_regular(fase):
+    return "REGULAR" in espacios(fase).upper()
+
+
+def clave_grupo(nombre, fase="REGULAR"):
+    """Clave de grupo en toda la web: «GRUPO A» → «A»; «ÚNICO» → «UNICO».
+    En otra fase (playoffs, segunda fase…) lleva delante la fase: «SEMIFINALES», «SEGUNDAFASEA»."""
+    grupo = clave(nombre.upper().replace("GRUPO", "")) or "UNICO"
+    if es_regular(fase):
+        return grupo
+    return clave(fase) + ("" if grupo == "UNICO" else grupo)
+
+
+def numerar_jornadas(calendario):
+    """«Jornada» continua entre fases: la fase regular va de 1 a 18 y, si la FAB añade una fase
+    nueva, su jornada 1 pasa a ser la 19 (y así en la web no se mezcla con la jornada 1 regular).
+    Las fases se ordenan por la fecha de su primer partido."""
+    inicio = lambda p: int(re.search(r"\d+", p.get("FechaHoraUTC") or "0").group())
+    fases = {}
+    for p in calendario:
+        fases.setdefault(p["fase"], []).append(p)
+    desde = 0
+    for nombre in sorted(fases, key=lambda f: (not es_regular(f), min(inicio(p) for p in fases[f]))):
+        for p in fases[nombre]:
+            p["Jornada"] = desde + int(p["NumeroJornada"])
+        desde = max(p["Jornada"] for p in fases[nombre])
 
 
 def estable(obj):
@@ -183,12 +206,13 @@ def main():
         for g in fase["Grupos"] or [{"IdGrupo": "", "NombreGrupo": fase["NombreFase"]}]:
             r = fab.call("categoria.ashx", accion="horariosJornadas", id_fase=fase["IdFase"], id_grupo=g["IdGrupo"],
                          id_ronda="", id_categoria_competicion=cat["Id"], fecha_inicial="", fecha_final="")
-            letra = clave_grupo(g["NombreGrupo"])
+            letra = clave_grupo(g["NombreGrupo"], fase["NombreFase"])
             for p in r["partidos"]:
                 p["group"] = letra
                 p["fase"] = fase["NombreFase"]
                 p["NombreGrupo"] = g["NombreGrupo"]
                 calendario.append(p)
+    numerar_jornadas(calendario)
     guardar(out / "calendario.json", calendario)
     estados = {}
     for p in calendario:

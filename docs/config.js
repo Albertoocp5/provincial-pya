@@ -5,7 +5,7 @@ const leer = ruta => fetch(ruta).then(r => r.ok ? r.json() : null).catch(() => n
 const [liga, season] = await Promise.all([leer('./liga.json'), leer('./season.json')]);
 export const LIGA = liga || {};
 /** Claves de grupo («UNICO», o «A», «B»… si la liga tiene varios). */
-export const GRUPOS = Object.keys(season?.groups || {}).sort();
+export const GRUPOS = Object.keys(season?.groups || {}); // orden de semilla.py: fase regular primero
 export const NOMBRES_GRUPO = season?.groupNames || {};
 /** true si la liga tiene un solo grupo: entonces no se muestran filtros ni etiquetas de grupo. */
 export const UN_GRUPO = GRUPOS.length <= 1;

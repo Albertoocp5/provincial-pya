@@ -27,7 +27,7 @@ function roundDates(){
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const groups=GRUPOS;
 // «Clasificación →» si la liga tiene un solo grupo; «Clasificación del grupo A →» si tiene varios.
-const textoClasif=g=>UN_GRUPO?'Clasificación →':'Clasificación del '+nombreGrupo(g).toLowerCase()+' →';
+const textoClasif=g=>UN_GRUPO?'Clasificación →':'Clasificación: '+nombreGrupo(g)+' →';
 let activeGroup='',week='',games=[],articles=[],editing=null,mainDate=new Map();
 const season=await fetch('/season.json').then(r=>{if(!r.ok)throw Error('Calendario no disponible');return r.json()});
 games=season.games;
@@ -88,7 +88,9 @@ function renderBoard(){
   const favLive=equipoFavorito(),esFav=g=>favLive&&(g.home===favLive||g.away===favLive);
   const live=games.filter(g=>g.status==='En juego').sort((a,b)=>esFav(b)-esFav(a)||a.group.localeCompare(b.group));
   const liveBlock=live.length?(()=>{const b=make('div',null,'block live-block');const h=make('div','● EN DIRECTO','group-head');h.append(make('small',live.length+(live.length>1?' partidos':' partido')+' · se actualiza solo'));b.append(h,...live.map(drawGame));return b})():null;
-  const blocks=(activeGroup?[activeGroup]:groups).map(group=>{
+  // en «Todos», solo los grupos o fases que juegan esa jornada (si alguno juega)
+  const visibles=activeGroup?[activeGroup]:groups.filter(gr=>weekGames(week,gr).length);
+  const blocks=(visibles.length?visibles:groups).map(group=>{
     const rows=weekGames(week,group),block=make('div',null,'block');
     const head=make('div',UN_GRUPO?(LIGA.liga||'').toUpperCase():nombreGrupo(group).toUpperCase(),'group-head');
     head.append(make('small',rows.length+' partidos'));block.append(head);

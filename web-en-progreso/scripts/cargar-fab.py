@@ -68,7 +68,7 @@ def schedule(source, seed):
         if status == "Final" and not all(v.isdigit() for v in raw):
             score = None
         match = {"id": id, "date": datetime.strptime(item["Fecha"], "%d/%m/%Y").date().isoformat(),
-                 "time": item["Hora"][:5], "round": f"Jornada {item['NumeroJornada']}",
+                 "time": item["Hora"][:5], "round": f"Jornada {item.get('Jornada') or item['NumeroJornada']}",
                  "venue": item["CampoJuego"].strip(), "status": status, "score": score}
         fixtures[id] = (base, match)
     if len(fixtures) != len(seed):

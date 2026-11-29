@@ -33,11 +33,18 @@ def match_id(p):
     return f"{h[:8]}-{h[8:12]}-5{h[13:16]}-a{h[17:20]}-{h[20:32]}"
 
 
-def group_label(name):
+def group_label(name, fase="REGULAR", varias_fases=False):
     name = " ".join(name.split())
-    if name.upper().startswith("GRUPO"):
-        return "Grupo " + name[5:].strip()
-    return "Grupo " + name.lower()  # «ÚNICO» → «Grupo único»
+    grupo = "Grupo " + name[5:].strip() if name.upper().startswith("GRUPO") else "Grupo " + name.lower()  # «Grupo único»
+    if "REGULAR" in fase.upper():
+        return "Fase regular" if varias_fases and grupo == "Grupo único" else grupo
+    fase = " ".join(fase.split()).capitalize()
+    return fase if grupo == "Grupo único" else fase + " · " + grupo
+
+
+def jornada(p):
+    """Número de jornada continuo entre fases (lo calcula captura-app/recolectar.py)."""
+    return int(p.get("Jornada") or p["NumeroJornada"])
 
 
 def write(path, text):
@@ -51,12 +58,13 @@ def main():
     capture = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "datos-fab-vivo")
     calendar = json.loads((capture / "calendario.json").read_text())
     groups, labels, games, seen, byes = {}, {}, [], set(), {}
+    varias_fases = len({p.get("fase") for p in calendar}) > 1
     for p in calendar:
         g = p["group"]
         home, away = p["NombreEquipoLocal"].strip(), p["NombreEquipoVisitante"].strip()
         if " ".join(home.split()) in DESCANSO or " ".join(away.split()) in DESCANSO:
             libre = away if " ".join(home.split()) in DESCANSO else home
-            byes.setdefault(g, {}).setdefault(f"Jornada {p['NumeroJornada']}", []).append(libre)
+            byes.setdefault(g, {}).setdefault(f"Jornada {jornada(p)}", []).append(libre)
             continue
         key = (g, words(home), words(away))
         if key in seen:
@@ -65,12 +73,18 @@ def main():
         for team in (home, away):
             if team not in groups.setdefault(g, []):
                 groups[g].append(team)
-        labels[g] = group_label(p.get("NombreGrupo") or g)
+        labels[g] = group_label(p.get("NombreGrupo") or g, p.get("fase") or "REGULAR", varias_fases)
         games.append({"url": "fab/partido/" + match_id(p), "group": g, "home": home, "away": away,
                       "date": datetime.strptime(p["Fecha"], "%d/%m/%Y").date().isoformat(),
                       "time": p["Hora"][:5], "status": "Programado", "score": None,
-                      "round": f"Jornada {p['NumeroJornada']}", "box": [], "quarters": [], "verified": False})
-    groups = {g: sorted(t, key=lambda x: words(x)) for g, t in sorted(groups.items())}
+                      "round": f"Jornada {jornada(p)}", "box": [], "quarters": [], "verified": False})
+    # orden de los grupos: fase regular primero; después, por la fecha de su primer partido
+    first = {}
+    for x in games:
+        first[x["group"]] = min(first.get(x["group"], x["date"]), x["date"])
+    regular = {p["group"] for p in calendar if "REGULAR" in (p.get("fase") or "REGULAR").upper()}
+    order = sorted(groups, key=lambda g: (g not in regular, first.get(g, ""), g))
+    groups = {g: sorted(groups[g], key=lambda x: words(x)) for g in order}
     games.sort(key=lambda x: (x["date"], x["time"], x["group"], x["home"]))
     season = {"groups": groups, "groupNames": {g: labels[g] for g in groups}, "byes": byes, "updated": "2026-01-01", "games": games}
     web = ROOT / "web"

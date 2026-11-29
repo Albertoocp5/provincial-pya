@@ -9,7 +9,11 @@ const SESION = 'pya-fab-sesion';
 const espacios = s => String(s ?? '').split(/\s+/).filter(Boolean).join(' ');
 // La categoría de liga.json, igual que captura-app/recolectar.py (la FAB mete dobles espacios en los nombres).
 const esLaLiga = c => espacios(c.NombreCategoria) === LIGA.categoria && espacios(c.NombreCompeticion) === LIGA.competicion && espacios(c.NombreDelegacion) === LIGA.delegacion;
-const claveGrupo = n => clave(String(n).toUpperCase().replace('GRUPO', '')) || 'UNICO';
+// Igual que clave_grupo() de captura-app/recolectar.py: en una fase que no es la regular, la fase va delante.
+const claveGrupo = (n, fase = 'REGULAR') => {
+  const g = clave(String(n).toUpperCase().replace('GRUPO', '')) || 'UNICO';
+  return /REGULAR/i.test(fase) ? g : clave(fase) + (g === 'UNICO' ? '' : g);
+};
 const clave = s => String(s ?? '').normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 let ses = (() => { try { return JSON.parse(localStorage.getItem(SESION)) || {}; } catch { return {}; } })();
@@ -70,7 +74,7 @@ async function cargarCalendario() {
   const lista = [];
   for (const fase of gr.listaFasesGrupo || []) for (const g of fase.Grupos || []) {
     const r = await llamar('categoria.ashx', { accion: 'horariosJornadas', id_fase: fase.IdFase, id_grupo: g.IdGrupo, id_ronda: '', id_categoria_competicion: cat.Id, fecha_inicial: '', fecha_final: '' });
-    const letra = claveGrupo(g.NombreGrupo);
+    const letra = claveGrupo(g.NombreGrupo, fase.NombreFase);
     for (const p of r.partidos || []) if (![p.NombreEquipoLocal, p.NombreEquipoVisitante].some(n => (LIGA.descanso || []).includes(espacios(n)))) lista.push({ IdPartido: p.IdPartido, Estado: p.Estado, FechaHoraUTC: p.FechaHoraUTC,
       NombreEquipoLocal: p.NombreEquipoLocal, NombreEquipoVisitante: p.NombreEquipoVisitante, group: letra });
   }
