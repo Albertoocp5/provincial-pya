@@ -15,4 +15,4 @@ const matches=[];
       upsert(matches,match);
     }
   }
-  const reportUpdated = "2026-12-06";
+  const reportUpdated = "2026-12-07";
